@@ -1,22 +1,26 @@
-require 'net/http'
-require 'cgi'
+# キーワードで SlideShare を検索する画面と、その検索結果を JSON で返す API のコントローラ。
+# 画面側では slide-search (Stimulus) が JSON を受け取って一覧を組み立てる。
 class AjaxController < ApplicationController
-  HOST  = 'www.slideshare.net'
-  CACRT = (Rails.root + 'tmp/cacert.pem').to_s
+  # SlideshareClient を作る手続き。テストで偽物に差し替える。
+  class_attribute :slideshare_client_factory, default: -> { SlideshareClient.new }
 
+  # GET / または GET /ajax/keywd
+  # キーワードの入力欄を表示する。
+  #
+  # 戻り値:: なし
+  def keywd
+  end
+
+  # POST /ajax/search_slide
+  # キーワードで SlideShare を検索し、API の応答を JSON にして返す。
+  # API キーが無ければ 503、問い合わせに失敗したら 502 を返す。
+  #
+  # 戻り値:: なし
   def search_slide
-    api_key = Rails.application.secrets.slideshow_api_key
-    secret  = Rails.application.secrets.slideshow_api_secret
-    ts      = Time.now.to_i
-    h       = Digest::SHA1.hexdigest(secret + ts.to_s)
-
-    address =
-      "/api/2/search_slideshows?q=#{CGI.escape(params[:keywd])}&lang=ja&"\
-      "api_key=#{api_key}&hash=#{h}&ts=#{ts}"
-
-    Net::HTTP.start(HOST, 443, use_ssl: true, ca_file: CACRT) do |https|
-      res = https.get(address)
-      render json: Hash.from_xml(res.body).to_json
-    end
+    render json: slideshare_client_factory.call.search(params[:keywd].to_s)
+  rescue SlideshareClient::NotConfigured => e
+    render json: { error: e.message }, status: :service_unavailable
+  rescue SlideshareClient::RequestFailed => e
+    render json: { error: e.message }, status: :bad_gateway
   end
 end

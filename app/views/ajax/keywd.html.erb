@@ -1,7 +1,10 @@
-<%= form_tag({ action: :search_slide }, id: 'slide_search', remote: true) do %>
-  <%= text_field_tag :keywd, '', size: 30 %>
-  <%= submit_tag '検索' %>
-  <span id="progress"></span>
-<% end %>
+<div data-controller="slide-search">
+  <%= form_with url: ajax_search_slide_path, id: "slide_search",
+                data: { turbo: false, action: "submit->slide-search#search" } do %>
+    <%= text_field_tag :keywd, "", size: 30 %>
+    <%= submit_tag "検索" %>
+    <span id="progress" data-slide-search-target="progress"></span>
+  <% end %>
 
-<ul id="result"></ul>
+  <ul id="result" data-slide-search-target="result"></ul>
+</div>
